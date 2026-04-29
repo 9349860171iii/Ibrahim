@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ArenaX — Admin</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+
+<style>
+  :root {
+    --primary: #3b82f6;
+    --teal: #14b8a6;
+    --accent: #f59e0b;
+    --danger: #ef4444;
+    --success: #22c55e;
+    --bg: #0a0f1a;
+    --card: #111827;
+    --card2: #0d1520;
+    --border: #1f2937;
+    --text: #e2e8f0;
+    --muted: #6b7280;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  h1, h2, h3, .font-game { font-family: 'Rajdhani', sans-serif; }
+  .app-wrapper { max-width: 430px; margin: 0 auto; position: relative; min-height: 100vh; }
+
+  .auth-bg { background: linear-gradient(145deg, #0a0f1a 0%, #111827 50%, #0a0f1a 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+  .auth-card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; }
+
+  .sticky-header { position: sticky; top: 0; z-index: 50; background: rgba(10,15,26,0.97); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+  .bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; background: rgba(10,15,26,0.97); backdrop-filter: blur(12px); border-top: 1px solid var(--border); z-index: 50; padding-bottom: env(safe-area-inset-bottom); }
+  .nav-item { transition: all 0.2s; color: var(--muted); }
+  .nav-item.active { color: #3b82f6; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; }
+  .card2 { background: var(--card2); border: 1px solid var(--border); border-radius: 12px; }
+
+  .stat-card { border-radius: 16px; padding: 16px; position: relative; overflow: hidden; }
+  .stat-card::after { content:''; position:absolute; top:-20px; right:-20px; width:80px; height:80px; border-radius:50%; background:rgba(255,255,255,0.05); }
+
+  .btn-primary { background: linear-gradient(135deg, #3b82f6, #14b8a6); color: #fff; border: none; border-radius: 10px; font-weight: 600; cursor: pointer; transition: opacity 0.2s; }
+  .btn-primary:active { opacity: 0.85; }
+  .btn-danger { background: linear-gradient(135deg, #ef4444, #f97316); color: #fff; border-radius: 10px; font-weight: 600; cursor: pointer; }
+  .btn-success { background: linear-gradient(135deg, #22c55e, #14b8a6); color: #fff; border-radius: 10px; font-weight: 600; cursor: pointer; }
+  .btn-warning { background: linear-gradient(135deg, #f59e0b, #f97316); color: #fff; border-radius: 10px; font-weight: 600; cursor: pointer; }
+  .btn-outline { border: 1px solid var(--border); background: transparent; color: var(--text); border-radius: 10px; font-weight: 500; cursor: pointer; }
+
+  .inp { background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 10px; color: var(--text); width: 100%; padding: 10px 14px; font-size: 14px; outline: none; transition: border-color 0.2s; }
+  .inp:focus { border-color: #3b82f6; }
+  .inp::placeholder { color: var(--muted); }
+  select.inp option { background: #111827; color: #e2e8f0; }
+
+  #toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; pointer-events: none; transition: all 0.3s; opacity: 0; visibility: hidden; }
+  #toast.show { opacity: 1; visibility: visible; }
+  .toast-inner { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 20px; font-size: 13px; font-weight: 500; box-shadow: 0 8px 32px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 100; display: flex; align-items: flex-end; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal-sheet { width: 100%; max-width: 430px; background: var(--card); border-radius: 24px 24px 0 0; padding: 24px 20px 48px; border: 1px solid var(--border); transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.4,0,0.2,1); max-height: 92vh; overflow-y: auto; }
+  .modal-overlay.open .modal-sheet { transform: translateY(0); }
+  .modal-handle { width: 40px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 20px; }
+
+  .page-content { padding: 16px 16px 100px; }
+
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+  .badge-upcoming { background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.3); }
+  .badge-live { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+  .badge-completed { background: rgba(100,116,139,0.15); color: #94a3b8; border: 1px solid rgba(100,116,139,0.3); }
+  .badge-pending { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); }
+  .badge-approved { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); }
+  .badge-rejected { background: rgba(239,68,68,0.1); color: #f87171; border: 1px solid rgba(239,68,68,0.2); }
+
+  .live-dot { width: 8px; height: 8px; background: #ef4444; border-radius: 50%; animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(1.3); } }
+
+  .spinner { width: 20px; height: 20px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .section-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); font-weight: 600; }
+  .no-scroll::-webkit-scrollbar { display: none; }
+  .no-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+
+  .tab-group { background: rgba(255,255,255,0.04); border-radius: 10px; padding: 4px; }
+  .tab-pill { border-radius: 8px; padding: 7px 16px; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.2s; color: var(--muted); }
+  .tab-pill.active { background: linear-gradient(135deg, #3b82f6, #14b8a6); color: #fff; }
+</style>
+</head>
+<body>
+
+<div id="toast"><div class="toast-inner" id="toastInner"></div></div>
+
+<!-- AUTH SCREEN -->
+<div id="authScreen" class="auth-bg px-4">
+  <div class="w-full max-w-sm">
+    <div class="text-center mb-8">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-3" style="background:linear-gradient(135deg,#ef4444,#f97316)">
+        <i class="fas fa-shield-alt text-white text-2xl"></i>
+      </div>
+      <h1 class="font-game text-4xl font-bold text-white tracking-wider">ARENA<span style="color:#f97316">X</span></h1>
+      <p class="text-sm mt-1" style="color:var(--muted)">Admin Control Panel</p>
+    </div>
+    <div class="auth-card p-6 shadow-2xl">
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs font-medium mb-1 block" style="color:var(--muted)">Admin Email</label>
+          <input type="email" id="adminEmail" class="inp" placeholder="admin@email.com">
+        </div>
+        <div>
+          <label class="text-xs font-medium mb-1 block" style="color:var(--muted)">Password</label>
+          <input type="password" id="adminPassword" class="inp" placeholder="••••••••">
+        </div>
+        <button onclick="doAdminLogin()" class="btn-danger w-full py-3 mt-2 flex items-center justify-center gap-2" id="adminLoginBtn">
+          <i class="fas fa-shield-alt text-sm"></i> <span>Admin Login</span>
+        </button>
+      </div>
+    </div>
+    <p class="text-center text-xs mt-4" style="color:var(--muted)">User? <a href="user.html" class="text-blue-400 underline">Go to User Panel</a></p>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="mainApp" class="hidden app-wrapper">
+  <!-- Header -->
+  <div class="sticky-header px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:linear-gradient(135deg,#ef4444,#f97316)">
+        <i class="fas fa-shield-alt text-white text-sm"></i>
+      </div>
+      <span class="font-game text-xl font-bold tracking-wider">ADMIN <span style="color:#f97316">PANEL</span></span>
+    </div>
+    <span class="text-xs px-2 py-1 rounded-lg" style="background:rgba(239,68,68,0.1);color:#f87171;border:1px solid rgba(239,68,68,0.2)">
+      <i class="fas fa-circle text-xs mr-1"></i>Live
+    </span>
+  </div>
+
+  <!-- Pages -->
+  <div id="dashboardPage" class="page-content"></div>
+  <div id="tournamentsPage" class="page-content hidden"></div>
+  <div id="walletReqPage" class="page-content hidden"></div>
+  <div id="settingsPage" class="page-content hidden"></div>
+
+  <!-- Bottom Nav -->
+  <div class="bottom-nav">
+    <div class="flex">
+      <button class="nav-item active flex-1 flex flex-col items-center py-3 gap-0.5" onclick="switchPage('dashboard')" id="navDash">
+        <i class="fas fa-chart-bar text-xl"></i>
+        <span class="text-xs font-medium">Dashboard</span>
+      </button>
+      <button class="nav-item flex-1 flex flex-col items-center py-3 gap-0.5" onclick="switchPage('tournaments')" id="navTournaments">
+        <i class="fas fa-trophy text-xl"></i>
+        <span class="text-xs font-medium">Tournaments</span>
+      </button>
+      <button class="nav-item flex-1 flex flex-col items-center py-3 gap-0.5" onclick="switchPage('walletReq')" id="navWallet">
+        <i class="fas fa-wallet text-xl"></i>
+        <span class="text-xs font-medium">Requests</span>
+      </button>
+      <button class="nav-item flex-1 flex flex-col items-center py-3 gap-0.5" onclick="switchPage('settings')" id="navSettings">
+        <i class="fas fa-cog text-xl"></i>
+        <span class="text-xs font-medium">Settings</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Create Tournament -->
+<div class="modal-overlay" id="createTournamentModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <h2 class="font-game text-2xl font-bold mb-1" id="createModalTitle">Create Tournament</h2>
+    <p class="text-xs mb-5" style="color:var(--muted)">Fill in all tournament details</p>
+    <div class="space-y-3">
+      <div>
+        <label class="text-xs font-medium mb-1 block" style="color:var(--muted)">Title</label>
+        <input type="text" id="tTitle" class="inp" placeholder="Tournament Name">
+      </div>
+      <div>
+        <label class="text-xs font-medium mb-1 block" style="color:var(--muted)">Game</label>
+        <select id="tGame" class="inp">
+          <option value="Free Fire">🔥 Free Fire</option>
+          <option value="BGMI">🎯 BGMI</option>
+          <option value="CODM">💀 Call of Duty Mobile</option>
+          <option value="PUBG">🎮 PUBG</option>
+          <option value="Valorant">⚡ Valorant</option>
+          <option value="Other">🎮 Other</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-xs font-medium mb-1 block" style="color:var(--muted)">Thumbnail URL</label>
+        <input type="url" id="tThumbnail" class="inp" placeholder="https://image.url/thumb.jpg">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-medium mb-1 block" style="color:var(--muted)">Entry Fee (₹)</label>
+          <input type="number" id="tEntryFee" class="inp" placeholder="50">
+        </div>
+        <div>
+          <label class="text-xs font-medium mb-1 block" style="color:var(--muted)">Prize Pool (₹)</label>
+          <input type="number" id="tPrizePool" class="inp" placeholder="500">
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-medium mb-1 block" style="color:var(--muted)">Match Time</label>
+          <input type="datetime-local" id="tMatchTime" class="inp">
+        </div>
+        <div>
+          <label class="text-xs font-medium mb-1 block" style="color:var(--muted)">Commission %</label>
+          <input type="number" id="tCommission" class="inp" placeholder="10">
+        </div>
+      </div>
+      <input type="hidden" id="editTid">
+      <button onclick="saveTournament()" class="btn-primary w-full py-3 flex items-center justify-center gap-2 mt-2">
+        <i class="fas fa-save"></i> <span id="saveBtn">Create Tournament</span>
+      </button>
+      <button onclick="closeModal('createTournamentModal')" class="btn-outline w-full py-3">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Manage Tournament -->
+<div class="modal-overlay" id="manageTournamentModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div id="manageContent"></div>
+  </div>
+</div>
+
+<!-- MODAL: Participants -->
+<div class="modal-overlay" id="participantsModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div id="participantsContent"></div>
+  </div>
+</div>
+
+<script>
+// ===================== FIREBASE CONFIG =====================
+const firebaseConfig = {
+‎  apiKey: "AIzaSyCbUDve5bvEaS14LEz_qB4k4xDmD0afzbA",
+‎  authDomain: "ix1tur.firebaseapp.com",
+‎  databaseURL: "https://ix1tur-default-rtdb.firebaseio.com",
+‎  projectId: "ix1tur",
+‎  storageBucket: "ix1tur.firebasestorage.app",
+‎  messagingSenderId: "700414685596",
+‎  appId: "1:700414685596:web:a69a26f130b0ecd5f69859",
+‎  measurementId: "G-VJ9JJ0YECT"
+‎};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
+
+let currentAdmin = null;
+let walletTab = 'add';
+
+// ===================== TOAST =====================
+function showToast(msg, type = 'info') {
+  const toast = document.getElementById('toast');
+  const inner = document.getElementById('toastInner');
+  const icons = { info: '💬', success: '✅', error: '❌', warning: '⚠️' };
+  inner.innerHTML = `<span>${icons[type]||'💬'}</span><span>${msg}</span>`;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 3000);
+}
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// ===================== ADMIN LOGIN =====================
+async function doAdminLogin() {
+  const email = document.getElementById('adminEmail').value.trim();
+  const pw = document.getElementById('adminPassword').value;
+  if (!email || !pw) return showToast('Fill all fields', 'warning');
+  const btn = document.getElementById('adminLoginBtn');
+  btn.innerHTML = '<div class="spinner"></div>';
+  try {
+    await auth.signInWithEmailAndPassword(email, pw);
+  } catch(e) {
+    showToast(e.message, 'error');
+    btn.innerHTML = '<i class="fas fa-shield-alt text-sm"></i> <span>Admin Login</span>';
+  }
+}
+
+auth.onAuthStateChanged(user => {
+  if (user) {
+    currentAdmin = user;
+    document.getElementById('authScreen').classList.add('hidden');
+    document.getElementById('mainApp').classList.remove('hidden');
+    switchPage('dashboard');
+  } else {
+    currentAdmin = null;
+    document.getElementById('authScreen').classList.remove('hidden');
+    document.getElementById('mainApp').classList.add('hidden');
+  }
+});
+
+// ===================== NAVIGATION =====================
+const pages = { dashboard: 'dashboardPage', tournaments: 'tournamentsPage', walletReq: 'walletReqPage', settings: 'settingsPage' };
+const navItems = { dashboard: 'navDash', tournaments: 'navTournaments', walletReq: 'navWallet', settings: 'navSettings' };
+
+function switchPage(page) {
+  Object.values(pages).forEach(id => document.getElementById(id).classList.add('hidden'));
+  Object.values(navItems).forEach(id => document.getElementById(id).classList.remove('active'));
+  document.getElementById(pages[page]).classList.remove('hidden');
+  document.getElementById(navItems[page]).classList.add('active');
+  if (page === 'dashboard') renderDashboard();
+  if (page === 'tournaments') renderTournaments();
+  if (page === 'walletReq') renderWalletRequests();
+  if (page === 'settings') renderSettings();
+}
+
+// ===================== DASHBOARD =====================
+async function renderDashboard() {
+  const page = document.getElementById('dashboardPage');
+  page.innerHTML = `<div class="flex items-center justify-center py-16"><div class="spinner"></div></div>`;
+
+  const [usersSnap, tournamentsSnap, addSnap, withdrawSnap] = await Promise.all([
+    db.ref('users').get(),
+    db.ref('tournaments').get(),
+    db.ref('addMoneyRequests').get(),
+    db.ref('withdrawRequests').get(),
+  ]);
+
+  const users = usersSnap.val() || {};
+  const tournaments = tournamentsSnap.val() || {};
+  const addReqs = addSnap.val() || {};
+  const withdrawReqs = withdrawSnap.val() || {};
+
+  const totalUsers = Object.keys(users).length;
+  const totalTournaments = Object.keys(tournaments).length;
+  const totalPrize = Object.values(tournaments).reduce((s, t) => s + (t.prize_pool || 0), 0);
+  const totalRevenue = Object.values(addReqs).filter(r => r.status === 'approved').reduce((s, r) => s + (r.amount || 0), 0);
+  const pendingAdd = Object.values(addReqs).filter(r => r.status === 'pending').length;
+  const pendingW = Object.values(withdrawReqs).filter(r => r.status === 'pending').length;
+  const liveCount = Object.values(tournaments).filter(t => t.status === 'Live').length;
+
+  page.innerHTML = `
+    <div class="mb-5">
+      <h2 class="font-game text-2xl font-bold">Dashboard</h2>
+      <p class="text-xs" style="color:var(--muted)">Real-time overview</p>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 mb-5">
+      <div class="stat-card" style="background:linear-gradient(135deg,#1d4ed8,#1e40af)">
+        <div class="text-xs font-medium mb-2 opacity-80">Total Users</div>
+        <div class="font-game text-3xl font-bold">${totalUsers}</div>
+        <div class="text-xs mt-1 opacity-70">Registered</div>
+        <i class="fas fa-users absolute bottom-3 right-3 text-2xl opacity-20"></i>
+      </div>
+      <div class="stat-card" style="background:linear-gradient(135deg,#059669,#0d9488)">
+        <div class="text-xs font-medium mb-2 opacity-80">Tournaments</div>
+        <div class="font-game text-3xl font-bold">${totalTournaments}</div>
+        <div class="text-xs mt-1 opacity-70">${liveCount} Live now</div>
+        <i class="fas fa-trophy absolute bottom-3 right-3 text-2xl opacity-20"></i>
+      </div>
+      <div class="stat-card" style="background:linear-gradient(135deg,#d97706,#b45309)">
+        <div class="text-xs font-medium mb-2 opacity-80">Total Prize</div>
+        <div class="font-game text-3xl font-bold">₹${totalPrize}</div>
+        <div class="text-xs mt-1 opacity-70">Distributed</div>
+        <i class="fas fa-medal absolute bottom-3 right-3 text-2xl opacity-20"></i>
+      </div>
+      <div class="stat-card" style="background:linear-gradient(135deg,#7c3aed,#6d28d9)">
+        <div class="text-xs font-medium mb-2 opacity-80">Revenue</div>
+        <div class="font-game text-3xl font-bold">₹${totalRevenue}</div>
+        <div class="text-xs mt-1 opacity-70">Collected</div>
+        <i class="fas fa-chart-line absolute bottom-3 right-3 text-2xl opacity-20"></i>
+      </div>
+    </div>
+
+    ${pendingAdd > 0 || pendingW > 0 ? `
+    <div class="card p-4 mb-4">
+      <div class="section-label mb-3">Pending Actions</div>
+      ${pendingAdd > 0 ? `<div class="flex items-center justify-between py-2.5 border-b" style="border-color:var(--border)">
+        <div class="flex items-center gap-2 text-sm"><i class="fas fa-plus-circle text-yellow-400"></i> Add Money Requests</div>
+        <span class="badge badge-pending">${pendingAdd} pending</span>
+      </div>` : ''}
+      ${pendingW > 0 ? `<div class="flex items-center justify-between py-2.5">
+        <div class="flex items-center gap-2 text-sm"><i class="fas fa-arrow-up text-red-400"></i> Withdraw Requests</div>
+        <span class="badge badge-pending">${pendingW} pending</span>
+      </div>` : ''}
+    </div>` : ''}
+
+    <button onclick="openCreateTournament()" class="btn-primary w-full py-3.5 flex items-center justify-center gap-2 text-base mb-3">
+      <i class="fas fa-plus-circle"></i> Create New Tournament
+    </button>
+    <button onclick="switchPage('tournaments')" class="btn-outline w-full py-3 flex items-center justify-center gap-2 text-sm">
+      <i class="fas fa-list"></i> View All Tournaments
+    </button>`;
+}
+
+// ===================== TOURNAMENT MANAGEMENT =====================
+async function renderTournaments() {
+  const page = document.getElementById('tournamentsPage');
+  page.innerHTML = `<div class="flex items-center justify-center py-16"><div class="spinner"></div></div>`;
+  const snap = await db.ref('tournaments').get();
+  const tournaments = snap.val() || {};
+  const list = Object.entries(tournaments).sort((a,b) => (b[1].createdAt||0)-(a[1].createdAt||0));
+
+  let html = `
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h2 class="font-game text-2xl font-bold">Tournaments</h2>
+        <p class="text-xs" style="color:var(--muted)">${list.length} total</p>
+      </div>
+      <button onclick="openCreateTournament()" class="btn-primary px-4 py-2 text-sm flex items-center gap-1.5">
+        <i class="fas fa-plus text-xs"></i> New
+      </button>
+    </div>`;
+
+  if (list.length === 0) {
+    html += `<div class="card p-8 text-center"><div class="text-5xl mb-3">🏆</div><p class="font-semibold">No Tournaments</p><button onclick="openCreateTournament()" class="btn-primary px-6 py-2.5 mt-4 text-sm">Create First</button></div>`;
+  } else {
+    html += `<div class="space-y-3">`;
+    list.forEach(([tid, t]) => {
+      const statusBadge = t.status === 'Live'
+        ? `<span class="badge badge-live"><div class="live-dot"></div>Live</span>`
+        : t.status === 'Completed' ? `<span class="badge badge-completed">Done</span>`
+        : `<span class="badge badge-upcoming">Soon</span>`;
+      const gameEmojis = { 'Free Fire':'🔥','BGMI':'🎯','CODM':'💀','PUBG':'🎮','Valorant':'⚡','Other':'🎮' };
+      const emoji = gameEmojis[t.game] || '🎮';
+      html += `
+      <div class="card p-4">
+        <div class="flex items-center gap-3 mb-3">
+          <div class="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0" style="background:rgba(255,255,255,0.05)">${emoji}</div>
+          <div class="flex-1 min-w-0">
+            <div class="font-game font-bold text-base truncate">${t.title}</div>
+            <div class="flex items-center gap-2 mt-0.5">${statusBadge}<span class="text-xs" style="color:var(--muted)">${t.game}</span></div>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mb-3 text-center">
+          <div class="card2 p-2"><div class="text-xs" style="color:var(--muted)">Entry</div><div class="font-bold text-sm text-blue-400">₹${t.entry_fee}</div></div>
+          <div class="card2 p-2"><div class="text-xs" style="color:var(--muted)">Prize</div><div class="font-bold text-sm text-yellow-400">₹${t.prize_pool}</div></div>
+          <div class="card2 p-2"><div class="text-xs" style="color:var(--muted)">Players</div><div class="font-bold text-sm">${Object.keys(t.participants||{}).length}</div></div>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="openManage('${tid}')" class="btn-primary flex-1 py-2 text-sm flex items-center justify-center gap-1.5">
+            <i class="fas fa-cog text-xs"></i> Manage
+          </button>
+          <button onclick="deleteTournament('${tid}')" class="btn-danger px-4 py-2 text-sm flex items-center gap-1">
+            <i class="fas fa-trash text-xs"></i>
+          </button>
+        </div>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+  page.innerHTML = html;
+}
+
+function openCreateTournament(tid, t) {
+  document.getElementById('createModalTitle').textContent = tid ? 'Edit Tournament' : 'Create Tournament';
+  document.getElementById('saveBtn').textContent = tid ? 'Save Changes' : 'Create Tournament';
+  document.getElementById('editTid').value = tid || '';
+  document.getElementById('tTitle').value = t ? t.title : '';
+  document.getElementById('tGame').value = t ? t.game : 'Free Fire';
+  document.getElementById('tThumbnail').value = t ? (t.thumbnail||'') : '';
+  document.getElementById('tEntryFee').value = t ? t.entry_fee : '';
+  document.getElementById('tPrizePool').value = t ? t.prize_pool : '';
+  document.getElementById('tMatchTime').value = t && t.match_time ? new Date(t.match_time).toISOString().slice(0,16) : '';
+  document.getElementById('tCommission').value = t ? (t.commission||'') : '';
+  openModal('createTournamentModal');
+}
+
+async function saveTournament() {
+  const title = document.getElementById('tTitle').value.trim();
+  const game = document.getElementById('tGame').value;
+  const thumbnail = document.getElementById('tThumbnail').value.trim();
+  const entry_fee = parseFloat(document.getElementById('tEntryFee').value);
+  const prize_pool = parseFloat(document.getElementById('tPrizePool').value);
+  const matchTimeVal = document.getElementById('tMatchTime').value;
+  const commission = parseFloat(document.getElementById('tCommission').value) || 0;
+  const tid = document.getElementById('editTid').value;
+
+  if (!title || !game || !entry_fee || !prize_pool) return showToast('Fill required fields', 'warning');
+
+  const data = {
+    title, game, thumbnail, entry_fee, prize_pool, commission,
+    match_time: matchTimeVal ? new Date(matchTimeVal).getTime() : null,
+  };
+
+  try {
+    if (tid) {
+      await db.ref('tournaments/' + tid).update(data);
+      showToast('Tournament updated!', 'success');
+    } else {
+      data.status = 'Upcoming';
+      data.createdAt = Date.now();
+      data.participants = {};
+      await db.ref('tournaments').push(data);
+      showToast('Tournament created! 🏆', 'success');
+    }
+    closeModal('createTournamentModal');
+    renderTournaments();
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+async function deleteTournament(tid) {
+  if (!confirm('Delete this tournament?')) return;
+  await db.ref('tournaments/' + tid).remove();
+  showToast('Deleted', 'info');
+  renderTournaments();
+}
+
+// ===================== MANAGE TOURNAMENT MODAL =====================
+async function openManage(tid) {
+  const snap = await db.ref('tournaments/' + tid).get();
+  const t = snap.val();
+  if (!t) return;
+  const participants = t.participants || {};
+  const pList = Object.entries(participants);
+
+  const statusOptions = ['Upcoming', 'Live', 'Completed'];
+
+  let participantsHtml = pList.length === 0
+    ? `<p class="text-sm text-center py-3" style="color:var(--muted)">No participants yet</p>`
+    : pList.map(([uid, p]) => `
+      <div class="flex items-center justify-between py-2.5 border-b last:border-0" style="border-color:var(--border)">
+        <div>
+          <div class="text-sm font-medium">${p.username || 'Unknown'}</div>
+          <div class="text-xs" style="color:var(--muted)">${p.result || 'Participated'}</div>
+        </div>
+        ${t.status !== 'Completed' ? `<button onclick="declareWinner('${tid}', '${uid}', '${p.username||'User'}', ${t.prize_pool})" class="btn-warning px-3 py-1.5 text-xs flex items-center gap-1">
+          <i class="fas fa-crown"></i> Winner
+        </button>` : `<span class="text-xs font-bold" style="color:${p.result==='Winner'?'#fbbf24':'#94a3b8'}">${p.result==='Winner'?'🏆 Winner':'Participated'}</span>`}
+      </div>`).join('');
+
+  const content = `
+    <h2 class="font-game text-2xl font-bold mb-1">${t.title}</h2>
+    <p class="text-xs mb-5" style="color:var(--muted)">${t.game} • ${pList.length} participants</p>
+
+    <div class="section-label mb-2">Status</div>
+    <div class="flex gap-2 mb-4">
+      ${statusOptions.map(s => `<button onclick="changeStatus('${tid}', '${s}')" class="flex-1 py-2 rounded-xl text-xs font-semibold ${t.status===s?'btn-primary':'btn-outline'}">${s}</button>`).join('')}
+    </div>
+
+    <div class="section-label mb-2">Room Details</div>
+    <div class="grid grid-cols-2 gap-2 mb-2">
+      <div>
+        <label class="text-xs font-medium mb-1 block" style="color:var(--muted)">Room ID</label>
+        <input type="text" id="roomId_${tid}" value="${t.room_id||''}" class="inp" placeholder="Room ID">
+      </div>
+      <div>
+        <label class="text-xs font-medium mb-1 block" style="color:var(--muted)">Password</label>
+        <input type="text" id="roomPw_${tid}" value="${t.room_password||''}" class="inp" placeholder="Password">
+      </div>
+    </div>
+    <button onclick="saveRoomDetails('${tid}')" class="btn-success w-full py-2.5 text-sm mb-5 flex items-center justify-center gap-2">
+      <i class="fas fa-save"></i> Save Room Details
+    </button>
+
+    <div class="section-label mb-2">Participants (${pList.length})</div>
+    <div class="card2 px-3 mb-4">
+      ${participantsHtml}
+    </div>
+
+    <div class="flex gap-2">
+      <button onclick="openCreateTournament('${tid}', ${JSON.stringify(t).replace(/"/g,"'")})" class="btn-primary flex-1 py-2.5 text-sm flex items-center justify-center gap-1.5">
+        <i class="fas fa-edit text-xs"></i> Edit
+      </button>
+      <button onclick="closeModal('manageTournamentModal')" class="btn-outline flex-1 py-2.5 text-sm">Close</button>
+    </div>`;
+  document.getElementById('manageContent').innerHTML = content;
+  openModal('manageTournamentModal');
+}
+
+async function changeStatus(tid, status) {
+  await db.ref('tournaments/' + tid).update({ status });
+  showToast(`Status → ${status}`, 'success');
+  openManage(tid);
+}
+
+async function saveRoomDetails(tid) {
+  const roomId = document.getElementById('roomId_' + tid).value.trim();
+  const roomPw = document.getElementById('roomPw_' + tid).value.trim();
+  await db.ref('tournaments/' + tid).update({ room_id: roomId, room_password: roomPw });
+  showToast('Room details saved!', 'success');
+}
+
+async function declareWinner(tid, uid, username, prizePool) {
+  if (!confirm(`Declare ${username} as Winner?\n₹${prizePool} will be credited to their wallet.`)) return;
+  try {
+    const userSnap = await db.ref('users/' + uid + '/wallet').get();
+    const currentWallet = userSnap.val() || 0;
+    const updates = {};
+    updates[`tournaments/${tid}/participants/${uid}/result`] = 'Winner';
+    updates[`tournaments/${tid}/status`] = 'Completed';
+    updates[`users/${uid}/wallet`] = currentWallet + prizePool;
+    updates[`users/${uid}/transactions/${Date.now()}`] = {
+      type: 'credit', amount: prizePool, note: 'Tournament Prize', time: Date.now()
+    };
+    await db.ref().update(updates);
+    showToast(`${username} declared Winner! ₹${prizePool} credited. 🏆`, 'success');
+    closeModal('manageTournamentModal');
+    renderTournaments();
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+// ===================== WALLET REQUESTS =====================
+async function renderWalletRequests() {
+  const page = document.getElementById('walletReqPage');
+  page.innerHTML = `
+    <div class="mb-4">
+      <h2 class="font-game text-2xl font-bold">Wallet Requests</h2>
+      <p class="text-xs" style="color:var(--muted)">Approve or reject user requests</p>
+    </div>
+    <div class="tab-group flex gap-2 mb-4">
+      <div class="tab-pill active flex-1 text-center" id="tabAdd" onclick="switchWalletTab('add')">Add Money</div>
+      <div class="tab-pill flex-1 text-center" id="tabWithdraw" onclick="switchWalletTab('withdraw')">Withdraw</div>
+    </div>
+    <div id="walletReqList"><div class="flex items-center justify-center py-12"><div class="spinner"></div></div></div>`;
+  loadWalletRequests();
+}
+
+function switchWalletTab(tab) {
+  walletTab = tab;
+  document.getElementById('tabAdd').classList.toggle('active', tab === 'add');
+  document.getElementById('tabWithdraw').classList.toggle('active', tab === 'withdraw');
+  loadWalletRequests();
+}
+
+async function loadWalletRequests() {
+  const container = document.getElementById('walletReqList');
+  if (!container) return;
+  const refKey = walletTab === 'add' ? 'addMoneyRequests' : 'withdrawRequests';
+  const snap = await db.ref(refKey).get();
+  const reqs = snap.val() || {};
+  const list = Object.entries(reqs).sort((a,b) => (b[1].createdAt||0)-(a[1].createdAt||0));
+
+  if (list.length === 0) {
+    container.innerHTML = `<div class="card p-8 text-center"><div class="text-5xl mb-3">📭</div><p class="font-semibold">No requests</p></div>`;
+    return;
+  }
+
+  container.innerHTML = `<div class="space-y-3">` + list.map(([rid, r]) => {
+    const statusBadge = r.status === 'approved' ? `<span class="badge badge-approved">Approved</span>`
+      : r.status === 'rejected' ? `<span class="badge badge-rejected">Rejected</span>`
+      : `<span class="badge badge-pending">Pending</span>`;
+    const isPending = r.status === 'pending';
+    return `
+    <div class="card p-4">
+      <div class="flex items-start justify-between mb-3">
+        <div>
+          <div class="font-semibold text-sm">${r.username || r.email || 'User'}</div>
+          <div class="text-xs mt-0.5" style="color:var(--muted)">${r.email || ''}</div>
+        </div>
+        ${statusBadge}
+      </div>
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <div class="card2 p-2 text-center">
+          <div class="text-xs mb-0.5" style="color:var(--muted)">Amount</div>
+          <div class="font-bold text-green-400">₹${r.amount}</div>
+        </div>
+        <div class="card2 p-2 text-center">
+          <div class="text-xs mb-0.5" style="color:var(--muted)">${walletTab === 'add' ? 'Txn ID' : 'UPI ID'}</div>
+          <div class="font-bold text-xs truncate">${walletTab === 'add' ? (r.txnId||'N/A') : (r.upi_id||'N/A')}</div>
+        </div>
+      </div>
+      <div class="text-xs mb-3" style="color:var(--muted)">${new Date(r.createdAt||0).toLocaleString()}</div>
+      ${isPending ? `<div class="flex gap-2">
+        <button onclick="approveRequest('${rid}', '${walletTab}', '${r.uid}', ${r.amount})" class="btn-success flex-1 py-2.5 text-sm flex items-center justify-center gap-1.5">
+          <i class="fas fa-check"></i> Approve
+        </button>
+        <button onclick="rejectRequest('${rid}', '${walletTab}')" class="btn-danger flex-1 py-2.5 text-sm flex items-center justify-center gap-1.5">
+          <i class="fas fa-times"></i> Reject
+        </button>
+      </div>` : ''}
+    </div>`;
+  }).join('') + `</div>`;
+}
+
+async function approveRequest(rid, type, uid, amount) {
+  if (!confirm(`Approve ₹${amount}?`)) return;
+  try {
+    const refKey = type === 'add' ? 'addMoneyRequests' : 'withdrawRequests';
+    const walletSnap = await db.ref('users/' + uid + '/wallet').get();
+    const currentWallet = walletSnap.val() || 0;
+    const updates = {};
+    updates[`${refKey}/${rid}/status`] = 'approved';
+
+    if (type === 'add') {
+      updates[`users/${uid}/wallet`] = currentWallet + amount;
+      updates[`users/${uid}/transactions/${Date.now()}`] = { type: 'credit', amount, note: 'Wallet Top-up', time: Date.now() };
+    } else {
+      if (currentWallet < amount) return showToast('User has insufficient balance', 'error');
+      updates[`users/${uid}/wallet`] = currentWallet - amount;
+      updates[`users/${uid}/transactions/${Date.now()}`] = { type: 'debit', amount, note: 'Withdrawal', time: Date.now() };
+    }
+    await db.ref().update(updates);
+    showToast('Approved! ✅', 'success');
+    loadWalletRequests();
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+async function rejectRequest(rid, type) {
+  const refKey = type === 'add' ? 'addMoneyRequests' : 'withdrawRequests';
+  await db.ref(`${refKey}/${rid}/status`).set('rejected');
+  showToast('Rejected', 'info');
+  loadWalletRequests();
+}
+
+// ===================== SETTINGS =====================
+async function renderSettings() {
+  const page = document.getElementById('settingsPage');
+  const qrSnap = await db.ref('settings/qrCodeUrl').get();
+  const qrUrl = qrSnap.val() || '';
+
+  page.innerHTML = `
+    <div class="mb-5">
+      <h2 class="font-game text-2xl font-bold">Settings</h2>
+      <p class="text-xs" style="color:var(--muted)">Admin configuration</p>
+    </div>
+
+    <div class="card p-4 mb-4">
+      <div class="section-label mb-3">Admin Account</div>
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-12 h-12 rounded-xl flex items-center justify-center text-xl" style="background:linear-gradient(135deg,#ef4444,#f97316)">👑</div>
+        <div>
+          <div class="font-semibold">${currentAdmin?.email || 'Admin'}</div>
+          <div class="text-xs mt-0.5" style="color:var(--muted)">Administrator</div>
+        </div>
+      </div>
+      <button onclick="doResetPw()" class="btn-outline w-full py-2.5 text-sm flex items-center justify-center gap-2 mb-2">
+        <i class="fas fa-key"></i> Reset Password
+      </button>
+      <button onclick="doLogout()" class="btn-danger w-full py-2.5 text-sm flex items-center justify-center gap-2">
+        <i class="fas fa-sign-out-alt"></i> Logout
+      </button>
+    </div>
+
+    <div class="card p-4 mb-4">
+      <div class="section-label mb-3">Payment QR Code</div>
+      <p class="text-xs mb-3" style="color:var(--muted)">This QR is shown to users when they add money</p>
+      ${qrUrl ? `<img src="${qrUrl}" class="w-32 h-32 object-contain rounded-xl mb-3 border" style="border-color:var(--border)">` : ''}
+      <div class="mb-2">
+        <label class="text-xs font-medium mb-1 block" style="color:var(--muted)">QR Code Image URL</label>
+        <input type="url" id="qrCodeUrl" value="${qrUrl}" class="inp" placeholder="https://your-qr-image.com/qr.png">
+      </div>
+      <button onclick="saveQrCode()" class="btn-success w-full py-2.5 text-sm flex items-center justify-center gap-2">
+        <i class="fas fa-save"></i> Save QR Code URL
+      </button>
+    </div>
+
+    <div class="card p-4">
+      <div class="section-label mb-3">Quick Links</div>
+      <a href="user.html" class="flex items-center justify-between py-3 px-4 rounded-xl text-sm" style="background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)">
+        <span><i class="fas fa-user mr-2"></i>Open User Panel</span>
+        <i class="fas fa-external-link-alt text-xs"></i>
+      </a>
+    </div>`;
+}
+
+async function saveQrCode() {
+  const url = document.getElementById('qrCodeUrl').value.trim();
+  await db.ref('settings/qrCodeUrl').set(url);
+  showToast('QR Code URL saved!', 'success');
+  renderSettings();
+}
+
+async function doResetPw() {
+  try {
+    await auth.sendPasswordResetEmail(currentAdmin.email);
+    showToast('Reset email sent!', 'success');
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+async function doLogout() {
+  await auth.signOut();
+}
+
+// Close modals on overlay click
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+});
+</script>
+</body>
+</html>
